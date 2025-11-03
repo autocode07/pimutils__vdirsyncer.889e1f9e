@@ -165,12 +165,12 @@ def _split_collection_impl(item, main, inline, items, ungrouped_items):
 
         wrapper.subcomponents.append(item)
     elif item.name in ("VCALENDAR", "VADDRESSBOOK"):
+        raise ValueError(f"Unknown component: {item.name}")
+    else:
         if item.name == "VCALENDAR":
             del item["METHOD"]
         for subitem in item.subcomponents:
             _split_collection_impl(subitem, item, inline, items, ungrouped_items)
-    else:
-        raise ValueError(f"Unknown component: {item.name}")
 
 
 _default_join_wrappers = {
