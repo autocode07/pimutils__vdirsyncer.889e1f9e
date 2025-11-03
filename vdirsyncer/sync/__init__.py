@@ -294,40 +294,51 @@ class ResolveConflict(Action):
 
 
 def _get_actions(a_info, b_info):
-    for ident in uniq(
-        itertools.chain(
-            a_info.status.parent.iter_new(), a_info.status.parent.iter_old()
-        )
-    ):
-        a = a_info.status.get_new(ident)
-        b = b_info.status.get_new(ident)
-
-        if a and b:
+    """TODO: Implement this function"""
+    # Get all unique identifiers from both storages
+    all_idents = set(a_info.status.iter_new_idents()) | set(b_info.status.iter_new_idents())
+    
+    for ident in all_idents:
+        a_meta = a_info.status.get_new(ident)
+        b_meta = b_info.status.get_new(ident)
+        
+        a_exists = a_meta is not None
+        b_exists = b_meta is not None
+        
+        if a_exists and b_exists:
+            # Item exists in both storages
             a_changed = a_info.is_changed(ident)
             b_changed = b_info.is_changed(ident)
+            
             if a_changed and b_changed:
-                # item was modified on both sides
-                # OR: missing status
+                # Both sides changed - conflict resolution needed
                 yield ResolveConflict(ident)
             elif a_changed and not b_changed:
-                # item was only modified in a
-                yield Update(a_info.get_item_cache(ident), b_info)
-            elif not a_changed and b_changed:
-                # item was only modified in b
-                yield Update(b_info.get_item_cache(ident), a_info)
-        elif a and not b:
+                # A changed, update B
+                item = a_info.get_item_cache(ident)
+                yield Update(item, b_info)
+            elif b_changed and not a_changed:
+                # B changed, update A
+                item = b_info.get_item_cache(ident)
+                yield Update(item, a_info)
+            # If neither changed, no action needed
+            
+        elif a_exists and not b_exists:
+            # Item only exists in A
             if a_info.is_changed(ident):
-                # was deleted from b but modified on a
-                # OR: new item was created in a
-                yield Upload(a_info.get_item_cache(ident), b_info)
+                # New or updated in A, upload to B
+                item = a_info.get_item_cache(ident)
+                yield Upload(item, b_info)
             else:
-                # was deleted from b and not modified on a
+                # Item was deleted from B, delete from A
                 yield Delete(ident, a_info)
-        elif not a and b:
+                
+        elif b_exists and not a_exists:
+            # Item only exists in B
             if b_info.is_changed(ident):
-                # was deleted from a but modified on b
-                # OR: new item was created in b
-                yield Upload(b_info.get_item_cache(ident), a_info)
+                # New or updated in B, upload to A
+                item = b_info.get_item_cache(ident)
+                yield Upload(item, a_info)
             else:
-                # was deleted from a and not changed on b
+                # Item was deleted from A, delete from B
                 yield Delete(ident, b_info)
