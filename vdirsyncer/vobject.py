@@ -150,27 +150,27 @@ def split_collection(text):
 
 
 def _split_collection_impl(item, main, inline, items, ungrouped_items):
+    """TODO: Implement this function"""
+    # Process subcomponents first
+    for subcomponent in item.subcomponents:
+        _split_collection_impl(subcomponent, main, inline, items, ungrouped_items)
+    
+    # Handle the current component based on its type
     if item.name == "VTIMEZONE":
+        # VTIMEZONE components should be inline/shared
         inline.append(item)
-    elif item.name == "VCARD":
-        ungrouped_items.append(item)
-    elif item.name in ("VTODO", "VEVENT", "VJOURNAL"):
-        uid = item.get("UID", "")
-        wrapper = _Component(main.name, main.props[:], [])
-
-        if uid.strip():
-            wrapper = items.setdefault(uid, wrapper)
+    elif item.name in ("VEVENT", "VTODO", "VJOURNAL", "VCARD"):
+        # These are individual items that should have UIDs
+        uid = item.get("UID")
+        if uid:
+            # Create a new component with the same structure as main but with this item
+            new_item = _Component(main.name, main.props[:], [item])
+            items[uid.strip()] = new_item
         else:
-            ungrouped_items.append(wrapper)
-
-        wrapper.subcomponents.append(item)
-    elif item.name in ("VCALENDAR", "VADDRESSBOOK"):
-        if item.name == "VCALENDAR":
-            del item["METHOD"]
-        for subitem in item.subcomponents:
-            _split_collection_impl(subitem, item, inline, items, ungrouped_items)
-    else:
-        raise ValueError(f"Unknown component: {item.name}")
+            # No UID, so it goes to ungrouped items
+            new_item = _Component(main.name, main.props[:], [item])
+            ungrouped_items.append(new_item)
+    # Other component types are ignored at the top level
 
 
 _default_join_wrappers = {
