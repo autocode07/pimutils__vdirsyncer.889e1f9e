@@ -337,11 +337,15 @@ class _Component:
         self.props = new_lines
 
     def __setitem__(self, key, val):
-        assert isinstance(val, str)
-        assert "\n" not in val
-        del self[key]
-        line = f"{key}:{val}"
-        self.props.append(line)
+        """TODO: Implement this function"""
+        # First delete any existing property with this key
+        try:
+            del self[key]
+        except KeyError:
+            pass  # Key doesn't exist, that's fine
+    
+        # Add the new property
+        self.props.append(f"{key}:{val}")
 
     def __contains__(self, obj):
         if isinstance(obj, type(self)):
