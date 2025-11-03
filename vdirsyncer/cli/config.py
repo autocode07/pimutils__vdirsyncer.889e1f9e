@@ -224,6 +224,44 @@ class Config:
 
 
 class PairConfig:
+
+    @cached_property
+    def partial_sync(self):
+        partial_sync = self._partial_sync
+        # We need to use UserError here because ValueError is not
+        # caught at the time this is expanded.
+
+        if partial_sync is not None:
+            cls_a, _ = storage_class_from_config(self.config_a)
+            cls_b, _ = storage_class_from_config(self.config_b)
+
+            if (
+                not cls_a.read_only
+                and not self.config_a.get("read_only", False)
+                and not cls_b.read_only
+                and not self.config_b.get("read_only", False)
+            ):
+                raise exceptions.UserError(
+                    "`partial_sync` is only effective if one storage is "
+                    "read-only. Use `read_only = true` in exactly one storage "
+                    "section."
+                )
+
+        if partial_sync is None:
+            partial_sync = "revert"
+
+        if partial_sync not in ("ignore", "revert", "error"):
+            raise exceptions.UserError("Invalid value for `partial_sync`.")
+
+        return partial_sync
+
+    # The following parameters are lazily evaluated because evaluating
+    # self.config_a would expand all `x.fetch` parameters. This is costly and
+    # unnecessary if the pair is not actually synced.
+
+    @cached_property
+    def config_a(self):
+        return self._config.get_storage_args(self.name_a)
     def __init__(self, full_config: Config, name: str, options: dict[str, str]):
         self._config: Config = full_config
         self.name: str = name
@@ -273,47 +311,9 @@ class PairConfig:
         else:
             raise ValueError("Invalid value for `conflict_resolution`.")
 
-    # The following parameters are lazily evaluated because evaluating
-    # self.config_a would expand all `x.fetch` parameters. This is costly and
-    # unnecessary if the pair is not actually synced.
-
-    @cached_property
-    def config_a(self):
-        return self._config.get_storage_args(self.name_a)
-
     @cached_property
     def config_b(self):
         return self._config.get_storage_args(self.name_b)
-
-    @cached_property
-    def partial_sync(self):
-        partial_sync = self._partial_sync
-        # We need to use UserError here because ValueError is not
-        # caught at the time this is expanded.
-
-        if partial_sync is not None:
-            cls_a, _ = storage_class_from_config(self.config_a)
-            cls_b, _ = storage_class_from_config(self.config_b)
-
-            if (
-                not cls_a.read_only
-                and not self.config_a.get("read_only", False)
-                and not cls_b.read_only
-                and not self.config_b.get("read_only", False)
-            ):
-                raise exceptions.UserError(
-                    "`partial_sync` is only effective if one storage is "
-                    "read-only. Use `read_only = true` in exactly one storage "
-                    "section."
-                )
-
-        if partial_sync is None:
-            partial_sync = "revert"
-
-        if partial_sync not in ("ignore", "revert", "error"):
-            raise exceptions.UserError("Invalid value for `partial_sync`.")
-
-        return partial_sync
 
 
 class CollectionConfig:
